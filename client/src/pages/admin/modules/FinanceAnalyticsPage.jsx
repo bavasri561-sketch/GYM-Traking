@@ -1,0 +1,22 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { BarChart3, Receipt, RefreshCw, Search, TrendingUp, WalletCards } from 'lucide-react';
+
+export default function FinanceAnalyticsPage({ apiRequest, triggerToast }) {
+  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[q,setQ]=useState('');
+  const load=async()=>{setLoading(true);setError('');try{setData(await apiRequest('/admin-pro/finance-analytics'))}catch(e){setError(e.message||'Unable to load finance analytics.');triggerToast(e.message||'Unable to load finance analytics.','error')}finally{setLoading(false)}};
+  useEffect(()=>{load()},[]);
+  const max=Math.max(1,...(data?.monthly||[]).map(x=>Number(x.revenue||0)));
+  const recent=useMemo(()=>(data?.recent||[]).filter(x=>`${x.user_name} ${x.plan_name} ${x.payment_method} ${x.status}`.toLowerCase().includes(q.toLowerCase())),[data,q]);
+  if(loading)return <State title="Loading finance analytics" text="Calculating revenue and transaction performance..."/>;
+  if(error)return <State title="Finance analytics unavailable" text={error} action={load}/>;
+  return <div className="pro-page admin-module-page">
+    <Header title="Finance Analytics" text="Review revenue health, plan contribution and recent payment performance." action={load}/>
+    <div className="pro-kpi-grid"><K icon={<TrendingUp/>} l="Total Revenue" v={`LKR ${Number(data.summary.total_revenue||0).toLocaleString('en-LK')}`}/><K icon={<Receipt/>} l="Transactions" v={data.summary.transactions||0}/><K icon={<BarChart3/>} l="Successful" v={data.summary.successful||0}/><K icon={<WalletCards/>} l="Average Transaction" v={`LKR ${Number(data.summary.average_transaction||0).toLocaleString('en-LK')}`}/></div>
+    <div className="pro-grid-2">
+      <section className="glass-card admin-module-card"><div className="module-section-head"><div><h3>Monthly Revenue</h3><p>Successful payment income grouped by month.</p></div></div>{data.monthly?.length?<div className="admin-bar-chart">{data.monthly.map(x=><div className="admin-bar-col" key={x.month}><b>{Math.round(x.revenue/1000)}k</b><span style={{height:`${Math.max(10,x.revenue/max*170)}px`}}/><small>{x.month}</small></div>)}</div>:<Empty/>}</section>
+      <section className="glass-card admin-module-card"><div className="module-section-head"><div><h3>Revenue by Plan</h3><p>Membership plans ranked by revenue contribution.</p></div></div><div className="module-list">{data.byPlan?.length?data.byPlan.map((x,i)=><div className="module-list-row" key={x.plan}><span className="rank-badge">#{i+1}</span><div><strong>{x.plan}</strong><small>Membership contribution</small></div><b>LKR {Number(x.revenue).toLocaleString('en-LK')}</b></div>):<Empty/>}</div></section>
+    </div>
+    <section className="glass-card admin-module-card"><div className="module-section-head"><div><h3>Recent Transactions</h3><p>Latest payment activity across all members.</p></div></div><div className="pro-search module-search"><Search size={16}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search member, plan or payment method..."/></div><div className="table-wrapper"><table className="glass-table"><thead><tr><th>Date</th><th>Member</th><th>Plan</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead><tbody>{recent.map(x=><tr key={x.id}><td>{new Date(x.created_at).toLocaleDateString()}</td><td><strong>{x.user_name}</strong></td><td>{x.plan_name||'—'}</td><td>{x.payment_method}</td><td>LKR {Number(x.amount||0).toLocaleString('en-LK')}</td><td><span className={`status-pill ${x.status==='success'?'active':'expired'}`}>{x.status}</span></td></tr>)}</tbody></table>{!recent.length&&<Empty/>}</div></section>
+  </div>;
+}
+function Header({title,text,action}){return <div className="pro-header"><div><span className="pro-kicker">FINANCIAL CONTROL</span><h2>{title}</h2><p>{text}</p></div><div className="module-head-actions"><div className="pro-icon"><WalletCards/></div><button className="btn-glow btn-outline-glass" onClick={action}><RefreshCw size={16}/> Refresh</button></div></div>};function K({icon,l,v}){return <div>{icon}<span>{l}</span><strong>{v}</strong></div>};function Empty(){return <div className="module-empty">No records available yet.</div>};function State({title,text,action}){return <div className="glass-card module-state"><WalletCards size={28}/><h3>{title}</h3><p>{text}</p>{action&&<button className="btn-glow btn-primary-neon" onClick={action}>Retry</button>}</div>}
